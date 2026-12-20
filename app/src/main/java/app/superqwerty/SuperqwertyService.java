@@ -4,6 +4,7 @@ import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.inputmethodservice.InputMethodService;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -16,6 +17,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
@@ -118,6 +120,7 @@ public class SuperqwertyService extends InputMethodService {
     private final List<TextView> letterKeys = new ArrayList<>();
     private TextView shiftKey, langKey;
     private String pressedKey;
+    private View pressedView;
     private boolean longDone;
 
     // ---------- ciclo de vida ----------
@@ -188,6 +191,16 @@ public class SuperqwertyService extends InputMethodService {
 
         body = new FrameLayout(this);
         body.setPadding(dp(2), dp(2), dp(2), dp(6));
+
+        // Android 15+ dibuja el teclado detrás de la barra de navegación (la rayita, ⌄ y el globo).
+        // Sin este hueco, esos botones tapaban la fila de abajo y se comían las pulsaciones.
+        if (Build.VERSION.SDK_INT >= 35) {
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                int bottom = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+                v.setPadding(0, 0, 0, bottom);
+                return insets;
+            });
+        }
         root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         build();
         return root;
@@ -452,7 +465,17 @@ public class SuperqwertyService extends InputMethodService {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 cancelPending();
+                // Escritura rápida: si otra tecla sigue pulsada, se escribe ya, para no perderla ni desordenarla
+                if (pressedView != null && pressedView != v) {
+                    View prev = pressedView;
+                    String pk = pressedKey;
+                    boolean done = longDone;
+                    pressedView = null;
+                    setPressed(prev, false);
+                    if (!done && pk != null) onKey(pk);
+                }
                 pressedKey = k;
+                pressedView = v;
                 longDone = false;
                 setPressed(v, true);
                 v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -468,14 +491,18 @@ public class SuperqwertyService extends InputMethodService {
                 return true;
             case MotionEvent.ACTION_UP:
                 setPressed(v, false);
+                if (v != pressedView) return true;   // ya se escribió al pulsar la siguiente
                 cancelPending();
                 if (!longDone) onKey(k);
                 pressedKey = null;
+                pressedView = null;
                 return true;
             case MotionEvent.ACTION_CANCEL:
                 setPressed(v, false);
+                if (v != pressedView) return true;
                 cancelPending();
                 pressedKey = null;
+                pressedView = null;
                 return true;
             default:
                 return true;

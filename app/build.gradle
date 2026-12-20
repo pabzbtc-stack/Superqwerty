@@ -14,7 +14,19 @@ android {
         versionName '1.0'
     }
 
+    // Clave fija para que cada APK nuevo se instale encima del anterior.
+    // (Si no, GitHub firma cada versión con una clave distinta y Android no deja actualizar.)
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
     buildTypes {
+        debug { signingConfig signingConfigs.debug }
         release { minifyEnabled false }
     }
 
