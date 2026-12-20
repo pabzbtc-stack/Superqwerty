@@ -4,7 +4,9 @@ Teclado para Android en español e inglés, con tres sugerencias de texto predic
 
 ## Funciones
 
-- Teclado QWERTY en español (con ñ) y en inglés. Se cambia con la tecla ES/EN.
+- Aspecto oscuro y plano con acento turquesa: teclas sin recuadro, números pequeños sobre la fila de arriba, y emojis e Intro en botones redondos.
+- Teclado QWERTY en español (con ñ) y en inglés. Se cambia con el botón ES/EN a la derecha de las sugerencias.
+- Mantén pulsada una tecla de la fila de arriba para escribir su número.
 - Tres sugerencias arriba. La mejor va en el centro, y el teclado aprende las palabras que más usas.
 - Botón de emojis a la izquierda de la barra espaciadora, con una pestaña de recientes.
 - Intro abajo a la derecha: salta de línea en los chats y en las notas.

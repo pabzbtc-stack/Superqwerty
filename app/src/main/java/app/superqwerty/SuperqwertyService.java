@@ -39,9 +39,13 @@ public class SuperqwertyService extends InputMethodService {
     private static final String SHIFT = "SHIFT", DEL = "DEL", SYM = "SYM", ABC = "ABC",
         EMOJI = "EMOJI", LANG = "LANG", SPACE = "SPACE", ENTER = "ENTER";
 
-    // Colores (tema oscuro)
-    private static final int BG = 0xFF1B1E25, KEY = 0xFF30353F, FN = 0xFF484E5A,
-        INK = 0xFFF2F4F8, MUT = 0xFF9CA3AF, ACCENT = 0xFFFF5A36, LINE = 0xFF2B2F38;
+    // Colores (tema oscuro plano, acento turquesa)
+    private static final int BG = 0xFF273238, BAR = 0xFF22272B, KEY = 0xFF3C4749,
+        INK = KeyDrawable.INK, MUT = 0xFF9AA3A7, ACCENT = KeyDrawable.ACCENT,
+        LINE = 0xFF41464A, EDGE = 0xFF3B464A;
+
+    /** Fila de arriba: mantener pulsado escribe el número que se ve en la esquina. */
+    private static final String TOP_ROW = "qwertyuiop";
 
     private static final String[][] ROWS_ES = {
         {"q", "w", "e", "r", "t", "y", "u", "i", "o", "p"},
@@ -60,13 +64,20 @@ public class SuperqwertyService extends InputMethodService {
     private static final Map<String, String[]> HOLD = new HashMap<>();
     static {
         HOLD.put("a", new String[]{"á", "à", "ä"});
-        HOLD.put("e", new String[]{"é", "è", "ë"});
-        HOLD.put("i", new String[]{"í", "ï", "ì"});
-        HOLD.put("o", new String[]{"ó", "ò", "ö"});
-        HOLD.put("u", new String[]{"ú", "ü", "ù"});
+        HOLD.put("e", new String[]{"é", "3", "è"});
+        HOLD.put("i", new String[]{"í", "8", "ï"});
+        HOLD.put("o", new String[]{"ó", "9", "ö"});
+        HOLD.put("u", new String[]{"ú", "7", "ü"});
+        HOLD.put("q", new String[]{"1"});
+        HOLD.put("w", new String[]{"2"});
+        HOLD.put("r", new String[]{"4"});
+        HOLD.put("t", new String[]{"5"});
+        HOLD.put("y", new String[]{"6"});
+        HOLD.put("p", new String[]{"0"});
         HOLD.put("n", new String[]{"ñ"});
         HOLD.put("c", new String[]{"ç"});
-        HOLD.put(".", new String[]{",", "?", "!"});
+        HOLD.put(".", new String[]{"?", "!", "…"});
+        HOLD.put(",", new String[]{";", ":", "\""});
         HOLD.put("?", new String[]{"¿"});
         HOLD.put("!", new String[]{"¡"});
         HOLD.put("€", new String[]{"$", "£", "¥"});
@@ -105,7 +116,7 @@ public class SuperqwertyService extends InputMethodService {
     private final TextView[] sug = new TextView[3];
     private final String[] sugWords = {"", "", ""};
     private final List<TextView> letterKeys = new ArrayList<>();
-    private TextView shiftKey;
+    private TextView shiftKey, langKey;
     private String pressedKey;
     private boolean longDone;
 
@@ -129,36 +140,54 @@ public class SuperqwertyService extends InputMethodService {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
-        root.setPadding(dp(3), 0, dp(3), dp(6));
 
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setBackgroundColor(BAR);
+        bar.setPadding(dp(4), 0, 0, 0);
         for (int i = 0; i < 3; i++) {
             final int idx = i;
             TextView t = new TextView(this);
             t.setGravity(Gravity.CENTER);
             t.setTextColor(INK);
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
-            if (i == 1) t.setTypeface(Typeface.DEFAULT_BOLD);
+            if (i == 1) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             t.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 onSuggestion(idx);
             });
-            bar.addView(t, new LinearLayout.LayoutParams(0, dp(46), 1));
+            bar.addView(t, new LinearLayout.LayoutParams(0, dp(44), 1));
             sug[i] = t;
             if (i < 2) {
                 View d = new View(this);
                 d.setBackgroundColor(LINE);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(1), dp(22));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(1), dp(24));
                 lp.gravity = Gravity.CENTER_VERTICAL;
                 bar.addView(d, lp);
             }
         }
+        // Idioma: donde otros teclados ponen el micrófono
+        langKey = new TextView(this);
+        langKey.setGravity(Gravity.CENTER);
+        langKey.setTextColor(MUT);
+        langKey.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        langKey.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        langKey.setText(label(LANG));
+        langKey.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            onKey(LANG);
+        });
+        bar.addView(langKey, new LinearLayout.LayoutParams(dp(52), dp(44)));
         root.addView(bar);
 
+        View edge = new View(this);
+        edge.setBackgroundColor(EDGE);
+        root.addView(edge, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(0.7f))));
+
         body = new FrameLayout(this);
+        body.setPadding(dp(2), dp(2), dp(2), dp(6));
         root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         build();
         return root;
@@ -232,7 +261,7 @@ public class SuperqwertyService extends InputMethodService {
                 col.addView(row, rowLp());
             }
             LinearLayout bottom = row();
-            for (String k : new String[]{layer == 1 ? ABC : SYM, LANG, EMOJI, SPACE, ".", ENTER}) bottom.addView(key(k));
+            for (String k : new String[]{layer == 1 ? ABC : SYM, ",", EMOJI, SPACE, ".", ENTER}) bottom.addView(key(k));
             col.addView(bottom, rowLp());
         }
         body.addView(col);
@@ -249,7 +278,7 @@ public class SuperqwertyService extends InputMethodService {
             t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             t.setPadding(dp(12), dp(6), dp(12), dp(6));
             boolean on = tab.equals(emojiTab);
-            t.setTextColor(on ? INK : MUT);
+            t.setTextColor(on ? ACCENT : MUT);
             if (on) t.setBackground(round(KEY, 14));
             t.setOnClickListener(v -> { emojiTab = tab; build(); });
             tabs.addView(t);
@@ -314,12 +343,11 @@ public class SuperqwertyService extends InputMethodService {
 
     private LinearLayout.LayoutParams rowLp() {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(8);
         return lp;
     }
 
     private void spacer(LinearLayout row) {
-        row.addView(new View(this), new LinearLayout.LayoutParams(0, dp(50), 0.5f));
+        row.addView(new View(this), new LinearLayout.LayoutParams(0, dp(KEY_H), 0.5f));
     }
 
     private static boolean isFn(String k) {
@@ -330,27 +358,34 @@ public class SuperqwertyService extends InputMethodService {
     private static float weight(String k) {
         switch (k) {
             case SHIFT: case DEL: return 1.5f;
-            case SYM: case ABC: return 1.35f;
-            case SPACE: return 4.2f;
-            case ENTER: return 1.6f;
+            case SYM: case ABC: return 1.5f;
+            case SPACE: return 4f;
+            case ENTER: return 1.5f;
             default: return 1f;
         }
     }
 
+    private static final int KEY_H = 56;
+
     private TextView key(String k) {
         TextView t = new TextView(this);
         t.setGravity(Gravity.CENTER);
+        t.setIncludeFontPadding(false);
         t.setTextColor(k.equals(SPACE) ? MUT : INK);
-        boolean small = k.equals(SYM) || k.equals(ABC) || k.equals(LANG) || k.equals(SPACE);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, small ? 15 : 22);
-        if (small) t.setTypeface(Typeface.DEFAULT_BOLD);
-        int color = k.equals(ENTER) ? ACCENT : (isFn(k) && !k.equals(SPACE)) ? FN : KEY;
-        t.setBackground(round(color, 9));
+        boolean small = k.equals(SYM) || k.equals(ABC) || k.equals(SPACE);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, small ? 17 : 25);
+        int shape = k.equals(SPACE) ? KeyDrawable.PILL
+            : (k.equals(ENTER) || k.equals(EMOJI)) ? KeyDrawable.CIRCLE : KeyDrawable.PLAIN;
+        int icon = k.equals(SHIFT) ? KeyDrawable.SHIFT : k.equals(DEL) ? KeyDrawable.DEL
+            : k.equals(ENTER) ? KeyDrawable.ENTER : k.equals(EMOJI) ? KeyDrawable.EMOJI : KeyDrawable.NO_ICON;
+        int top = layer == 0 && k.length() == 1 ? TOP_ROW.indexOf(k) : -1;
+        String hint = top >= 0 ? String.valueOf((top + 1) % 10) : null;
+        float density = getResources().getDisplayMetrics().density;
+        t.setBackground(new KeyDrawable(density, shape, icon, hint, BG));
         t.setTag(k);
         t.setText(label(k));
         t.setOnTouchListener(touch);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(50), weight(k));
-        lp.setMargins(dp(2.5f), 0, dp(2.5f), 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(KEY_H), weight(k));
         t.setLayoutParams(lp);
         if (!isFn(k) && layer == 0) letterKeys.add(t);
         if (k.equals(SHIFT)) shiftKey = t;
@@ -359,14 +394,11 @@ public class SuperqwertyService extends InputMethodService {
 
     private String label(String k) {
         switch (k) {
-            case SHIFT: return shift == 2 ? "⇪" : "⇧";
-            case DEL: return "⌫";
+            case SHIFT: case DEL: case EMOJI: case ENTER: return "";
             case SYM: return "?123";
             case ABC: return "ABC";
-            case EMOJI: return "😊";
             case LANG: return lang.equals("es") ? "ES" : "EN";
             case SPACE: return lang.equals("es") ? "Español" : "English";
-            case ENTER: return "↵";
             default: return k;
         }
     }
@@ -378,9 +410,8 @@ public class SuperqwertyService extends InputMethodService {
             String k = (String) t.getTag();
             t.setText(up ? k.toUpperCase(locale()) : k);
         }
-        if (shiftKey != null) {
-            shiftKey.setText(label(SHIFT));
-            shiftKey.setBackground(round(shift > 0 ? ACCENT : FN, 9));
+        if (shiftKey != null && shiftKey.getBackground() instanceof KeyDrawable) {
+            ((KeyDrawable) shiftKey.getBackground()).setShiftState(shift);
         }
     }
 
@@ -401,7 +432,12 @@ public class SuperqwertyService extends InputMethodService {
                 InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
                 if (imm != null) imm.showInputMethodPicker();
             } else if (pressedKey != null) {
-                showHoldOptions(pressedKey);
+                String[] opts = HOLD.get(pressedKey);
+                if (opts != null && opts.length == 1 && Character.isDigit(opts[0].charAt(0))) {
+                    onKey(opts[0]);   // número de la fila de arriba, directo
+                } else {
+                    showHoldOptions(pressedKey);
+                }
             }
         }
     };
@@ -418,7 +454,7 @@ public class SuperqwertyService extends InputMethodService {
                 cancelPending();
                 pressedKey = k;
                 longDone = false;
-                v.setAlpha(0.6f);
+                setPressed(v, true);
                 v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 if (k.equals(DEL)) {
                     onKey(DEL);
@@ -431,13 +467,13 @@ public class SuperqwertyService extends InputMethodService {
                 }
                 return true;
             case MotionEvent.ACTION_UP:
-                v.setAlpha(1f);
+                setPressed(v, false);
                 cancelPending();
                 if (!longDone) onKey(k);
                 pressedKey = null;
                 return true;
             case MotionEvent.ACTION_CANCEL:
-                v.setAlpha(1f);
+                setPressed(v, false);
                 cancelPending();
                 pressedKey = null;
                 return true;
@@ -445,6 +481,11 @@ public class SuperqwertyService extends InputMethodService {
                 return true;
         }
     };
+
+    private static void setPressed(View v, boolean on) {
+        if (v.getBackground() instanceof KeyDrawable) ((KeyDrawable) v.getBackground()).setPressed(on);
+        else v.setAlpha(on ? 0.6f : 1f);
+    }
 
     private void showHoldOptions(String k) {
         String[] opts = HOLD.get(k);
@@ -530,6 +571,7 @@ public class SuperqwertyService extends InputMethodService {
             case LANG:
                 lang = lang.equals("es") ? "en" : "es";
                 prefs.edit().putString("lang", lang).apply();
+                if (langKey != null) langKey.setText(label(LANG));
                 build();
                 updateSuggestions();
                 return;
